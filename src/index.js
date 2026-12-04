@@ -1,8 +1,10 @@
 import qrcode from 'qrcode-terminal';
 import { createSqliteStore } from '@zapo-js/store-sqlite';
 import { createBotLogger, createProtocolLogger } from './logger.js';
+import { printBanner } from './banner.js';
 
-const SESSION_NAME = process.env.SESSION_NAME || 'main-bot';
+const SESSION_NAME = process.env.SESSION_NAME || 'habibi-zapo';
+const OWNER_NUMBER = process.env.OWNER_NUMBER || '6285181576338';
 const DB_PATH = process.env.DB_PATH || './session.db';
 const MAX_RECONNECT_DELAY_MS = 30_000;
 
@@ -17,6 +19,7 @@ let activeClient = null;
 async function startBot() {
   if (isShuttingDown) return;
 
+  printBanner({ botName: SESSION_NAME, owner: OWNER_NUMBER });
   log.info('Memulai koneksi WhatsApp (Zapo)...');
 
   // Dynamic import agar kompatibel dengan struktur export zapo-js
