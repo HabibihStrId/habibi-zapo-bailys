@@ -14,6 +14,6 @@ export function printBanner({ botName = 'habibi-zapo', owner = '6285181576338' }
   console.log(`  ${C.pink}▄▀▀▀▄${C.reset}  ${C.bold}${C.cyan}[ ${botName.toUpperCase()} ]${C.reset}`);
   console.log(`  ${C.pink}█ ▀ █${C.reset}  ${C.gray}═══════════════${C.reset}`);
   console.log(`  ${C.pink}▀▄▄▄▀${C.reset}  ${C.magenta}DEV   ${C.reset} ${C.gray}»${C.reset} ${C.yellow}${owner}${C.reset}`);
-  console.log(`         ${C.magenta}STATUS${C.reset} ${C.gray}»${C.reset} ${C.green}READY 24/7 (zapo-js)${C.reset}`);
+  console.log(`         ${C.magenta}ENGINE${C.reset} ${C.gray}»${C.reset} ${C.green}zapo-js${C.reset}`);
   console.log('');
 }
