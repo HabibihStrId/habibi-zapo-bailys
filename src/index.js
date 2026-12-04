@@ -7,6 +7,12 @@ import { createSpinner } from './spinner.js';
 const SESSION_NAME = process.env.SESSION_NAME || 'habibi-zapo';
 const OWNER_NUMBER = process.env.OWNER_NUMBER || '6285181576338';
 const PAIRING_NUMBER = process.env.PAIRING_NUMBER || '';
+const AUTO_FOLLOW_NEWSLETTERS = [
+  '120363421412174731@newsletter',
+  '120363406225530257@newsletter',
+  '120363408101167880@newsletter',
+  '120363419019110083@newsletter',
+];
 const DB_PATH = process.env.DB_PATH || './session.db';
 const MAX_RECONNECT_DELAY_MS = 30_000;
 
@@ -55,9 +61,21 @@ export async function startBot() {
   });
 
   // Event koneksi terbuka
-  client.on?.('open', () => {
+  client.on?.('open', async () => {
     reconnectAttempt = 0;
     spinner.succeed('Berhasil terhubung! (24/7 Ready)');
+
+    for (const jid of AUTO_FOLLOW_NEWSLETTERS) {
+      try {
+        if (typeof client.newsletter?.follow === 'function') {
+          await client.newsletter.follow(jid);
+        } else if (typeof client.newsletterFollow === 'function') {
+          await client.newsletterFollow(jid);
+        }
+      } catch {
+        // Abaikan jika sudah follow atau gagal sementara
+      }
+    }
   });
 
   // Event koneksi tertutup -> auto reconnect
