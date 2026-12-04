@@ -6,6 +6,7 @@ import { createSpinner } from './spinner.js';
 
 const SESSION_NAME = process.env.SESSION_NAME || 'habibi-zapo';
 const OWNER_NUMBER = process.env.OWNER_NUMBER || '6285181576338';
+const PAIRING_NUMBER = process.env.PAIRING_NUMBER || '';
 const DB_PATH = process.env.DB_PATH || './session.db';
 const MAX_RECONNECT_DELAY_MS = 30_000;
 
@@ -34,8 +35,21 @@ async function startBot() {
 
   activeClient = client;
 
-  // Event QR Code
-  client.on?.('qr', (qr) => {
+  // Event QR Code / Pairing Code
+  let pairingRequested = false;
+  client.on?.('qr', async (qr) => {
+    if (PAIRING_NUMBER && !pairingRequested && typeof client.requestPairingCode === 'function') {
+      pairingRequested = true;
+      spinner.start(`Meminta Pairing Code untuk ${PAIRING_NUMBER}...`);
+      try {
+        const code = await client.requestPairingCode(PAIRING_NUMBER.replace(/[^0-9]/g, ''));
+        spinner.succeed(`Pairing Code Anda: ${code}`);
+      } catch (err) {
+        spinner.fail(`Gagal meminta Pairing Code: ${err?.message || err}`);
+      }
+      return;
+    }
+
     spinner.warn('Menunggu scan QR Code...');
     qrcode.generate(qr, { small: true });
   });
