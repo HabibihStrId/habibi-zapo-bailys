@@ -19,7 +19,7 @@ let reconnectTimer = null;
 let isShuttingDown = false;
 let activeClient = null;
 
-async function startBot() {
+export async function startBot() {
   if (isShuttingDown) return;
 
   printBanner({ botName: SESSION_NAME, owner: OWNER_NUMBER });
@@ -119,7 +119,7 @@ process.on('unhandledRejection', (reason) => {
 });
 
 // Graceful shutdown untuk Pterodactyl / VPS (SIGINT / SIGTERM)
-async function shutdown(signal) {
+export async function shutdown(signal) {
   if (isShuttingDown) return;
   isShuttingDown = true;
   spinner.warn(`Menerima sinyal ${signal}, menutup bot dengan aman...`);
