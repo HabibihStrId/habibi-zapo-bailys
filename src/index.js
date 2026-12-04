@@ -1,0 +1,130 @@
+import qrcode from 'qrcode-terminal';
+import { createSqliteStore } from '@zapo-js/store-sqlite';
+import { createBotLogger, createProtocolLogger } from './logger.js';
+
+const SESSION_NAME = process.env.SESSION_NAME || 'main-bot';
+const DB_PATH = process.env.DB_PATH || './session.db';
+const MAX_RECONNECT_DELAY_MS = 30_000;
+
+const log = createBotLogger(SESSION_NAME);
+const waLog = createProtocolLogger();
+
+let reconnectAttempt = 0;
+let reconnectTimer = null;
+let isShuttingDown = false;
+let activeClient = null;
+
+async function startBot() {
+  if (isShuttingDown) return;
+
+  log.info('Memulai koneksi WhatsApp (Zapo)...');
+
+  // Dynamic import agar kompatibel dengan struktur export zapo-js
+  const zapo = await import('zapo-js');
+  const WaClient = zapo.WaClient || zapo.default?.WaClient;
+
+  const sqlite = createSqliteStore({ path: DB_PATH });
+  const store = zapo.createStore({ backend: sqlite });
+  const client = new WaClient({ sessionId: SESSION_NAME, store, logger: waLog });
+
+  activeClient = client;
+
+  // Event QR Code
+  client.on?.('qr', (qr) => {
+    log.info('Scan QR Code di bawah ini untuk login:');
+    qrcode.generate(qr, { small: true });
+  });
+
+  // Event koneksi terbuka
+  client.on?.('open', () => {
+    reconnectAttempt = 0;
+    log.info('Bot berhasil terhubung dan siap digunakan 24/7!');
+  });
+
+  // Event koneksi tertutup -> auto reconnect
+  client.on?.('close', (reason) => {
+    log.warn(`Koneksi terputus: ${JSON.stringify(reason || 'unknown')}`);
+    scheduleReconnect();
+  });
+
+  // Contoh handler pesan masuk
+  client.on?.('message', async (msg) => {
+    try {
+      const text = msg?.text || msg?.body || '';
+      const from = msg?.from || msg?.chatId;
+      if (!text || !from) return;
+
+      if (text.trim().toLowerCase() === '!ping') {
+        log.info(`Perintah !ping dari ${from}`);
+        if (typeof client.sendMessage === 'function') {
+          await client.sendMessage(from, { text: 'Pong! Bot aktif.' });
+        } else if (client.message?.sendText) {
+          await client.message.sendText(from, 'Pong! Bot aktif.');
+        }
+      }
+    } catch (err) {
+      log.error(`Gagal memproses pesan: ${err?.message || err}`);
+    }
+  });
+
+  if (typeof client.connect === 'function') {
+    await client.connect();
+  }
+}
+
+function scheduleReconnect() {
+  if (isShuttingDown || reconnectTimer) return;
+
+  reconnectAttempt += 1;
+  const delay = Math.min(2000 * Math.pow(1.5, reconnectAttempt - 1), MAX_RECONNECT_DELAY_MS);
+  log.info(`Mencoba reconnect ke-${reconnectAttempt} dalam ${Math.round(delay / 1000)} detik...`);
+
+  reconnectTimer = setTimeout(async () => {
+    reconnectTimer = null;
+    try {
+      await startBot();
+    } catch (err) {
+      log.error(`Reconnect gagal: ${err?.message || err}`);
+      scheduleReconnect();
+    }
+  }, delay);
+}
+
+// Guard agar bot tidak mati mendadak karena unhandled error
+process.on('uncaughtException', (err) => {
+  log.error(`Uncaught Exception: ${err?.stack || err}`);
+});
+
+process.on('unhandledRejection', (reason) => {
+  log.error(`Unhandled Rejection: ${reason}`);
+});
+
+// Graceful shutdown untuk Pterodactyl / VPS (SIGINT / SIGTERM)
+async function shutdown(signal) {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+  log.info(`Menerima sinyal ${signal}, menutup bot dengan aman...`);
+
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
+
+  try {
+    if (activeClient && typeof activeClient.disconnect === 'function') {
+      await activeClient.disconnect();
+    }
+  } catch (err) {
+    log.error(`Error saat disconnect: ${err?.message || err}`);
+  }
+
+  process.exit(0);
+}
+
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+
+startBot().catch((err) => {
+  log.error(`Gagal menjalankan bot: ${err?.message || err}`);
+  scheduleReconnect();
+});
