@@ -2,6 +2,7 @@ import qrcode from 'qrcode-terminal';
 import { createSqliteStore } from '@zapo-js/store-sqlite';
 import { createBotLogger, createProtocolLogger } from './logger.js';
 import { printBanner } from './banner.js';
+import { createSpinner } from './spinner.js';
 
 const SESSION_NAME = process.env.SESSION_NAME || 'habibi-zapo';
 const OWNER_NUMBER = process.env.OWNER_NUMBER || '6285181576338';
@@ -10,6 +11,7 @@ const MAX_RECONNECT_DELAY_MS = 30_000;
 
 const log = createBotLogger(SESSION_NAME);
 const waLog = createProtocolLogger();
+const spinner = createSpinner(SESSION_NAME);
 
 let reconnectAttempt = 0;
 let reconnectTimer = null;
@@ -20,7 +22,7 @@ async function startBot() {
   if (isShuttingDown) return;
 
   printBanner({ botName: SESSION_NAME, owner: OWNER_NUMBER });
-  log.info('Memulai koneksi WhatsApp (Zapo)...');
+  spinner.start('Menghubungkan ke WhatsApp...');
 
   // Dynamic import agar kompatibel dengan struktur export zapo-js
   const zapo = await import('zapo-js');
@@ -34,19 +36,19 @@ async function startBot() {
 
   // Event QR Code
   client.on?.('qr', (qr) => {
-    log.info('Scan QR Code di bawah ini untuk login:');
+    spinner.warn('Menunggu scan QR Code...');
     qrcode.generate(qr, { small: true });
   });
 
   // Event koneksi terbuka
   client.on?.('open', () => {
     reconnectAttempt = 0;
-    log.info('Bot berhasil terhubung dan siap digunakan 24/7!');
+    spinner.succeed('Berhasil terhubung! (24/7 Ready)');
   });
 
   // Event koneksi tertutup -> auto reconnect
   client.on?.('close', (reason) => {
-    log.warn(`Koneksi terputus: ${JSON.stringify(reason || 'unknown')}`);
+    spinner.warn(`Nomor/koneksi terputus: ${JSON.stringify(reason || 'unknown')}`);
     scheduleReconnect();
   });
 
@@ -106,7 +108,7 @@ process.on('unhandledRejection', (reason) => {
 async function shutdown(signal) {
   if (isShuttingDown) return;
   isShuttingDown = true;
-  log.info(`Menerima sinyal ${signal}, menutup bot dengan aman...`);
+  spinner.warn(`Menerima sinyal ${signal}, menutup bot dengan aman...`);
 
   if (reconnectTimer) {
     clearTimeout(reconnectTimer);
